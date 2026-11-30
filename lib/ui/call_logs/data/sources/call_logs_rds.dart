@@ -178,8 +178,7 @@ class CallLogsRds {
 
     final now = DateTime.now();
     final String? defaultFollowUpSlot =
-        (category == CallCategory.followUp ||
-            category == CallCategory.reminder)
+        (category == CallCategory.followUp || category == CallCategory.reminder)
         ? LeadDateHelper.formatFollowUp(
             now
                 .add(const Duration(days: 1))
@@ -272,10 +271,9 @@ class CallLogsRds {
         ? ((followUpTime != null && followUpTime.trim().isNotEmpty)
               ? followUpTime.trim()
               : LeadDateHelper.formatFollowUp(
-                  now.add(const Duration(days: 1)).copyWith(
-                    hour: 10,
-                    minute: 30,
-                  ),
+                  now
+                      .add(const Duration(days: 1))
+                      .copyWith(hour: 10, minute: 30),
                 ))
         : ((followUpTime != null && followUpTime.trim().isNotEmpty)
               ? followUpTime.trim()

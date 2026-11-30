@@ -1568,7 +1568,20 @@ class FirestoreLeadsBackend implements LeadsBackend {
           () => _leads.where('assignedToUid', isEqualTo: actor.uid),
         )
         .map((snap) {
-          final items = <ExecutiveLeadItem>[];
+          final entries = <({ExecutiveLeadItem item, int sortMs})>[];
+          final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+          int timestampToMs(dynamic raw) {
+            if (raw is Timestamp) return raw.millisecondsSinceEpoch;
+            if (raw is DateTime) return raw.millisecondsSinceEpoch;
+            if (raw is int) return raw;
+            if (raw is String) {
+              final dt = DateTime.tryParse(raw.trim());
+              if (dt != null) return dt.millisecondsSinceEpoch;
+            }
+            return 0;
+          }
+
           for (final doc in snap.docs) {
             final data = doc.data();
             final isOptedOut =
@@ -1610,10 +1623,25 @@ class FirestoreLeadsBackend implements LeadsBackend {
 
             if (isForTargetDate) {
               final lead = LeadRecord.fromFirestore(doc);
-              items.add(lead.toExecutiveLeadItem());
+              final createdMs = timestampToMs(data['createdAt']);
+              final assignedMs = timestampToMs(data['assignedAt']);
+              final updatedMs = timestampToMs(data['updatedAt']);
+              // Pending serverTimestamp() writes momentarily have null timestamps locally;
+              // treat them as `nowMs` so a newly added lead immediately appears first.
+              final hasPendingWrite = doc.metadata.hasPendingWrites;
+              final latestMs = math.max(
+                createdMs,
+                math.max(assignedMs, updatedMs),
+              );
+              final sortMs = (hasPendingWrite && latestMs == 0)
+                  ? nowMs
+                  : latestMs;
+              entries.add((item: lead.toExecutiveLeadItem(), sortMs: sortMs));
             }
           }
-          return items;
+          // Newest added/assigned lead always appears first (LIFO order)
+          entries.sort((a, b) => b.sortMs.compareTo(a.sortMs));
+          return entries.map((e) => e.item).toList();
         });
   }
 
